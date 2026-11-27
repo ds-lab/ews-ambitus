@@ -1,0 +1,64 @@
+# NEMSIS / MC-MED, 1-min grid, offsets 0-30 min in 5-min steps. Endpoint: 48 h mortality.
+# Cardiac-arrest patients leave the cohort on NEMSIS; on the ED datasets everyone stays.
+evaluation:
+  label:
+    type: "mortality"             # "mortality", "icu", "icd10"
+    window_hours: 48
+    ca_mode: "no_ca"              # "all" (default), "no_ca", "ca" - see data/cardiac_arrest.py; a no-op on the ED datasets, which time no arrest
+  aggregations:
+    - "mean"
+    - "max"
+    - "meanmax"
+    - "min"
+    - "span"
+    - "ewm"
+    - "median"
+    - "std"
+    - "latest"
+    - "latest-triage"  # latest - triage at the same T; read in the forward arm
+  rolling_window_size: # aggregation window for the lagging score, string like 40s, 15m, 2h or "none" for expanding window
+    - "none" # expanding window has no size
+    - "15m"
+  # EWM smoothing in time rather than in grid rows: without it the half-life is the grid
+  # interval, 1 minute on the 1-minute grid
+  ewm_half_life: "5m"
+  time_offsets_range:
+    start: 0
+    end: 30
+    step: 5
+    
+  operating_points:
+    fixed_sensitivity: 0.90       # -> spec_at_fixed_sens, ppv_at_fixed_sens, thresh_at_fixed_sens
+    fixed_specificity: 0.95       # -> sens_at_fixed_spec, ppv_at_fixed_spec, thresh_at_fixed_spec
+    threshold_probability: 0.005  # -> net_benefit, net_benefit_std, nb_threshold, pt_max
+  # Confidence intervals
+  bootstrap:
+    enabled: true                # the expensive part - turn on for a run that gets written up
+    draws: 1000
+    scope: "summary"              # "summary": last offset, expanding window; "all": every stratum
+    seed: 42
+    max_support: 4096              # quantile bins a resampled stratum is collapsed to
+  min_positives: 100
+  # a window without a score: "no_alarm" ranks it below every real score (no score, no
+  # alert) so every column is evaluated on the same patients; "drop" leaves it out
+  missing_score: "no_alarm"
+  # first value of each vital up to T, scored once - the single-assessment baseline
+  triage_baseline: true
+
+  # pre-specified contrasts, shared with every 30-min endpoint
+  contrasts: contrasts/30min.yaml
+
+  # stage_b_slices: the metrics above, per group of patients at one offset. Slices are cut
+  # from the unmasked cohort and applied unchanged to every arm. With ~110 positives on
+  # MC-MED at T=60 a tertile holds ~35 of them - expect gated levels, keep `bins` small.
+  slices:
+    offset: 30                                 # the one T evaluated; --offset overrides it (NEMSIS: 30)
+    missingness: {bins: 3}   # tertiles of each vital's null share and of the ruleset missing per occasion in [t0, t0+T] + `never`
+    age_bands: [18, 40, 65, 80]                # left-closed -> 18-39, 40-64, 65-79, 80+
+    sex: true  # as recorded by the source; false switches the slice off
+    trajectory_length: {bins: 3}               # tertiles of the whole trajectory's length
+    mask_ids: ["none"]                         # add "mcar_10", "mcar_20" to separate case mix from data quality
+    value_cols: ["score_raw_mean_none", "score_raw_max_none", "score_raw_latest_none"]  # null = every aggregation, window none
+    # what each slice variable's groups are compared with; a variable left out uses its first
+    # level (female, youngest age band, lowest missingness tertile, shortest trajectories)
+    reference_levels: {age: 65-79, sex: male}

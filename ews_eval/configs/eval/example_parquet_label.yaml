@@ -1,0 +1,62 @@
+# Endpoint for a foreign dataset: a parquet with one row per patient.
+# Goes with configs/example_parquet.yaml:
+#
+#   uv run python -m ews_eval.stage_b_evaluate \
+#       --yaml ews_eval/configs/example_parquet.yaml \
+#       --eval ews_eval/configs/eval/example_parquet_label.yaml
+
+evaluation:
+  label:
+    path: "/absolute/path/to/labels.parquet"
+    # Optional, same convention as dataset.columns: {contract_name: your_column}.
+    # patient_id must have the same dtype as in the cohort - stage B refuses to
+    # join otherwise instead of silently returning zero rows.
+    columns:
+      patient_id: "MRN"
+      label: "died_within_48h"
+
+  aggregations:
+    - "mean"
+    - "max"
+    - "min"
+    - "latest"
+    - "latest-triage"  # latest - triage score at the same T, gap strategy of the arm
+  rolling_window_size:
+    - "none"
+    - "15m"
+  time_offsets_range:
+    start: 0
+    end: 60
+    step: 5
+
+  operating_points:
+    fixed_sensitivity: 0.90
+    fixed_specificity: 0.95
+    threshold_probability: 0.002
+  bootstrap:
+    enabled: false
+    draws: 1000
+    scope: "summary"
+    seed: 42
+    max_support: 4096
+  min_positives: 100
+  # a window without a score: "no_alarm" ranks it below every real score (no score, no
+  # alert) so every column is evaluated on the same patients; "drop" leaves it out
+  missing_score: "no_alarm"
+  # first value of each vital up to T, scored once - the single-assessment baseline
+  triage_baseline: true
+
+  # stage_b_slices. A parquet dataset brings its own covariates, if any: one row per patient,
+  # `patient_id` with the cohort's dtype plus `age` in years and `sex` as a string. Each
+  # is optional: a covariate the file does not carry skips its slice, the others still run.
+  slices:
+    offset: 60
+    missingness: {bins: 3}
+    age_bands: [18, 40, 65, 80]
+    sex: true  # as recorded by the source; false switches the slice off
+    trajectory_length: {bins: 3}
+    mask_ids: ["none"]
+    value_cols: null
+    covariates:
+      path: "/absolute/path/to/covariates.parquet"
+      columns: {patient_id: "MRN", age: "AGE_YEARS", sex: "GENDER"}

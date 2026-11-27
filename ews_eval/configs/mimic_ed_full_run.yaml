@@ -1,0 +1,66 @@
+# MIMIC-IV-ED, all stays, first 12 h on a 30-min grid. Use with the mimic_* eval configs.
+
+# 1. Data source
+dataset:
+  name: "mimic_iv_ed"
+  adult_only: true        # near a no-op (425,011 of 425,087 stays) but excludes the ages MIMIC has no anchor for
+
+  # The MC-MED cadence knobs do NOT transfer. Measured stays reaching 3 timepoints:
+  #   first_minutes    60 -> 2.0%   120 -> 8.9%   300 -> 32.8%   720 -> 53.7%   unset -> 54.8%
+  # 720 min captures 98% of what is reachable, so a tighter window only costs cohort.
+  # The loader prints this table on every run - read it before re-tuning.
+  first_minutes: 720      # 12 h from the stay's first charted vital
+  grid_interval_min: 30   # 30 vs 60 min differs by <3% of stays - take the finer one
+  minimum_timepoints:     # null: no minimum count - reaching T_max is the inclusion rule; a count would select on the missingness under study
+  minimum_duration_min: 60
+  maximum_duration_min:   # leave empty: `first_minutes` above already bounds the stay
+
+  outlier_limits:         # same limits as MC-MED; temp is °C once the loader converts it
+    heart_rate: [15, 300]
+    respiratory_rate: [2, 80]
+    systolic_bp: [10, 350]
+    diastolic_bp: [10, 200]
+    oxygen_saturation: [10, 100]
+    temperature: [13, 45]
+
+# 2. STAGE A: PIPELINE PARAMETER
+# Identical to mcmed_full_run.yaml so the arms line up in extras.plotting.make_comparison.
+ews_models:
+  - "NEWS"
+  - "MEWS"
+  - "CEWS"
+  - "qSOFA"
+
+masks:
+  - id: "full"
+    enabled: true
+  - id: "none"
+    enabled: true
+  - id: "mcar_10"
+    enabled: true
+    type: "mcar"
+    rate: 0.10
+    seed: 42
+  - id: "mcar_20"
+    enabled: true
+    type: "mcar"
+    rate: 0.20
+    seed: 42
+
+imputation_strategies: # causal only - a value at T uses data up to T; also: mean, linear, mice, knn (whole trajectory)
+  - "none"
+  - "forward"
+  - "running-mean"
+  - "linear-extrapolate"
+
+gap_strategies:
+  - "none"
+  - "assume-normal"
+  - "assume-worst"
+  - "assume-row-worst"
+
+normalize: true # whether to normalize the scores after computation
+
+cache:
+  enabled: true                   # false = always recompute (same as --force)
+  earlywarn_fingerprint: "ignore"  # "commit" | "version" | "ignore"

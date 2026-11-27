@@ -1,0 +1,77 @@
+# 1. Data source
+dataset:
+  name: "mc_med"  
+  adult_only: true        
+ 
+  first_minutes: 120 # MC-MED specific
+  anchor_source: "Monitor" # t0 = the first monitored minute, not the triage row a median of 30 min earlier
+  grid_interval_min: 1    # the monitor samples 1/min, but off the minute boundary
+  minimum_timepoints: 5
+  minimum_duration_min: 20
+  maximum_duration_min:   # leave empty bc `first_minutes` above already bounds the stay
+
+  outlier_limits:
+    heart_rate: [15, 300]
+    respiratory_rate: [2, 80]
+    systolic_bp: [10, 350]
+    diastolic_bp: [10, 200]
+    oxygen_saturation: [10, 100]
+    temperature: [13, 45] 
+
+# 2. STAGE A: PIPELINE PARAMETER
+ews_models:
+  - "NEWS"
+
+masks:
+  - id: "full"
+    enabled: true
+  - id: "none"
+    enabled: true
+  - id: "mcar_10"
+    enabled: true
+    type: "mcar"
+    rate: 0.10
+    seed: 42
+  - id: "mcar_25"
+    enabled: true
+    type: "mcar"
+    rate: 0.25
+    seed: 42
+  - id: "block"
+    enabled: true
+    type: "block_missing"
+    factor: 0.10
+    block_len: 3
+    seed: 42
+  - id: "seq_missing"
+    enabled: true
+    type: "seq_missing"
+    rate: 0.10
+    seq_len: 3
+    seed: 42
+  - id: "mnar_nonuniform"
+    enabled: true
+    type: "mnar_nonuniform"
+    rate: 0.10
+    increase_factor: 0.5
+    seed: 42
+
+
+imputation_strategies: # options: ['forward', 'knn', 'linear', 'mean', 'mice']
+  - "none"
+  - "forward"
+  - "linear"
+  - "mean"
+  - "knn"
+
+gap_strategies:
+  - "none"
+  - "assume-normal"
+  - "assume-worst"
+  - "assume-row-worst"
+
+normalize: true # whether to normalize the scores after computation
+
+cache:
+  enabled: true                   # false = always recompute (same as --force)
+  earlywarn_fingerprint: "ignore"  # "commit" | "version" | "ignore"

@@ -1,0 +1,56 @@
+# NEMSIS on a 1-minute grid. Evaluate with the *_30min eval configs: only a few missions
+# reach T=60. No MCAR masks - on a sparse EMS grid (most minutes empty) the masking
+# question is answered on MC-MED (mcmed_masking_run.yaml), where the monitor samples densely.
+
+# 1. DATA-SOURCE
+dataset:
+  name: "nemsis"        
+  year: 2025 # dataset version for nemsis, mcmed has no year
+  adult_only: true
+  outcomes_only: true     # only PCRs some endpoint can label: a disposition, a hospital ICD-10 code
+                          # or an ICU/ward destination (2025: 5.2% of adult 911 PCRs, every labelled one)
+  grid_interval_min: 1
+  minimum_duration_min: 20 # minimum duration of the mission / stay in minutes
+  maximum_duration_min: 120 # maximum duration of the mission / stay in minutes
+  minimum_timepoints:          # null: no minimum count - reaching T_max is the inclusion rule; a count would select on the missingness under study
+  outlier_limits:
+    heart_rate: [15,300]
+    respiratory_rate: [2, 80]
+    systolic_bp: [10, 350]
+    diastolic_bp: [10, 350]
+    oxygen_saturation: [10, 100]
+    temperature: [13, 45]
+    glucose: [20, 600]
+    gcs: [3, 15]
+    etco2: [10, 100]
+
+# 2. STAGE A: PIPELINE PARAMETER
+ews_models:
+  - "NEWS"
+  - "MEWS"
+  - "CEWS"
+  - "qSOFA"
+
+masks:
+  - id: "full"
+    enabled: true
+  - id: "none"
+    enabled: true
+
+imputation_strategies: # causal only - a value at T uses data up to T; also: mean, linear, mice, knn (whole trajectory)
+  - "none"
+  - "forward"
+  - "running-mean"
+  - "linear-extrapolate"
+
+gap_strategies:
+  - "none"
+  - "assume-normal"
+  - "assume-worst"
+  - "assume-row-worst"
+
+normalize: true # whether to normalize the scores after computation
+
+cache:
+  enabled: true                   # false = always recompute (same as --force)
+  earlywarn_fingerprint: "version"  # "commit" | "version" | "ignore"

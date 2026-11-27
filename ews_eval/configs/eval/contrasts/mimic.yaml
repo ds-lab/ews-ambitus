@@ -1,0 +1,118 @@
+# Contrasts, paired bootstrap over the joint table of two arms
+# (evaluation/contrasts.py). diff = arm_a - arm_b; arm_b is the baseline.
+# Cohort: always reaching_end.
+#
+# MIMIC-IV-ED, 30-min grid, offsets 0-360 in 60-min steps: the families of contrasts/30min.yaml
+# with reference T = 360. An eval config uses it with `contrasts: contrasts/mimic.yaml`;
+# Stage B refuses it for a run that lacks an arm.
+draws: 10000                # D * alpha / (2m) >= 30 for m = 6
+seed: 42
+alpha: 0.05
+confirmatory: auprc                    # tested, Holm per family and EWS; every other metric
+                                       # gets its paired difference + CI, no test
+families:
+  # 1: do the rulesets differ at the first assessment? NEWS is the baseline
+  - name: ews_vs_news
+    fixed: {mask_id: none, imputation_strategy: none, gap_strategy: none,
+            score_kind: raw, window: none, aggregation: triage, offset: 360}
+    vary: [ews_model]
+    levels: [MEWS, CEWS, qSOFA]
+    arm_a: {}
+    arm_b: {ews_model: NEWS}
+
+  # 2: does any aggregation over the trajectory beat the first assessment? latest-triage is
+  # the change since the first assessment (delta EWS): in the forward arm `latest` scores the
+  # last value of every vital recorded by T and the triage its first value, so both cover the
+  # same vitals and the difference is not driven by missingness (holds while forward fill has
+  # no time limit)
+  - name: aggregation_vs_triage
+    fixed: {mask_id: none, gap_strategy: none, score_kind: raw, window: none, offset: 360}
+    vary: [aggregation]
+    levels: [latest, max, mean, latest-triage, ewm]
+    arm_a: {imputation_strategy: forward}
+    arm_b: {aggregation: triage, imputation_strategy: none}
+
+  # 2b: the remaining aggregations against the first assessment - their own family, so the
+  # Holm correction of family 2 stays at m = 5. min is the best state in the window; span
+  # and std measure instability rather than level; meanmax = (mean + max) / 2
+  - name: aggregation_vs_triage_secondary
+    fixed: {mask_id: none, gap_strategy: none, score_kind: raw, window: none, offset: 360}
+    vary: [aggregation]
+    levels: [median, min, span, std, meanmax]
+    arm_a: {imputation_strategy: forward}
+    arm_b: {aggregation: triage, imputation_strategy: none}
+
+  # 3: from when does the trajectory (mean) pay off? no T = 0: same first slot
+  - name: mean_vs_triage_over_time
+    fixed: {mask_id: none, gap_strategy: none, score_kind: raw, window: none}
+    vary: [offset]
+    levels: [60, 120, 180, 240, 300, 360]
+    arm_a: {aggregation: mean, imputation_strategy: forward}
+    arm_b: {aggregation: triage, imputation_strategy: none}
+
+  # 4: does causal imputation help the trajectory score?
+  - name: imputation_vs_none
+    fixed: {mask_id: none, gap_strategy: none, score_kind: raw, window: none,
+            aggregation: mean, offset: 360}
+    vary: [imputation_strategy]
+    levels: [forward, running-mean, linear-extrapolate]
+    arm_a: {}
+    arm_b: {imputation_strategy: none}
+
+  # 5: what does gap filling do to the trajectory score? same aggregation, same gaps
+  - name: gap_strategy_vs_none
+    fixed: {mask_id: none, imputation_strategy: none, score_kind: raw, window: none,
+            aggregation: mean, offset: 360}
+    vary: [gap_strategy]
+    levels: [assume-worst, assume-row-worst]
+    arm_a: {}
+    arm_b: {gap_strategy: none}
+
+  # 6: does the peak, alone or averaged with the mean, beat the mean? meanmax = (mean + max) / 2
+  - name: aggregation_vs_mean
+    fixed: {mask_id: none, imputation_strategy: forward, gap_strategy: none,
+            score_kind: raw, window: none, offset: 360}
+    vary: [aggregation]
+    levels: [max, meanmax]
+    arm_a: {}
+    arm_b: {aggregation: mean}
+
+  # 7: does the trajectory beat the first assessment without any imputation? if so, the
+  # advantage in families 2 and 3 does not hinge on what forward fill assumes about the gaps
+  - name: mean_unimputed_vs_triage
+    fixed: {mask_id: none, imputation_strategy: none, gap_strategy: none, score_kind: raw,
+            window: none, offset: 360}
+    vary: [aggregation]
+    levels: [mean]
+    arm_a: {}
+    arm_b: {aggregation: triage}
+
+  # 8: does normalizing help on unrepaired data? norm = points / the maximum of the observed
+  # parameters, so a missing vital no longer counts as normal
+  - name: norm_vs_raw
+    fixed: {mask_id: none, imputation_strategy: none, gap_strategy: none, window: none,
+            offset: 360}
+    vary: [aggregation]
+    levels: [triage, mean]
+    arm_a: {score_kind: norm}
+    arm_b: {score_kind: raw}
+
+  # 9: can normalizing stand in for imputation? the unimputed normalized score against
+  # the forward-filled raw one
+  - name: norm_vs_imputation
+    fixed: {mask_id: none, gap_strategy: none, window: none, aggregation: mean, offset: 360}
+    vary: [score_kind]
+    levels: [norm]
+    arm_a: {imputation_strategy: none}
+    arm_b: {score_kind: raw, imputation_strategy: forward}
+
+
+
+  # # same patients, worse data -> pure data-quality effect (mask transplant)
+  # - name: masking_vs_none
+  #   fixed: {gap_strategy: none, score_kind: raw, window: none,
+  #           aggregation: latest, imputation_strategy: forward, offset: 360}
+  #   vary: [mask_id]
+  #   levels: [<mcar>, <blocks>, <mnar>]   # your mask ids
+  #   arm_a: {}
+  #   arm_b: {mask_id: none}

@@ -1,0 +1,60 @@
+# 1. Data source
+dataset:
+  name: "mc_med"  
+  adult_only: true        
+ 
+  first_minutes: 120 # MC-MED specific
+  anchor_source: "Monitor" # t0 = the first monitored minute, not the triage row a median of 30 min earlier
+  grid_interval_min: 1    # the monitor samples 1/min, but off the minute boundary
+  minimum_timepoints:     # null: no minimum count - reaching T_max is the inclusion rule; a count would select on the missingness under study
+  minimum_duration_min: 20
+  maximum_duration_min:   # leave empty bc `first_minutes` above already bounds the stay
+
+  outlier_limits:
+    heart_rate: [15, 300]
+    respiratory_rate: [2, 80]
+    systolic_bp: [10, 350]
+    diastolic_bp: [10, 200]
+    oxygen_saturation: [10, 100]
+    temperature: [13, 45] 
+
+# 2. STAGE A: PIPELINE PARAMETER
+ews_models:
+  - "NEWS"
+  - "MEWS"
+  - "CEWS"
+  - "qSOFA"
+
+masks:
+  - id: "full"
+    enabled: true
+  - id: "none"
+    enabled: true
+  - id: "mcar_10"
+    enabled: true
+    type: "mcar"
+    rate: 0.10
+    seed: 42
+  - id: "mcar_20"
+    enabled: true
+    type: "mcar"
+    rate: 0.20
+    seed: 42
+
+imputation_strategies: # causal only - a value at T uses data up to T; also: mean, linear, mice, knn (whole trajectory)
+  - "none"
+  - "forward"
+  - "running-mean"
+  - "linear-extrapolate"
+
+gap_strategies:
+  - "none"
+  - "assume-normal"
+  - "assume-worst"
+  - "assume-row-worst"
+
+normalize: true # whether to normalize the scores after computation
+
+cache:
+  enabled: true                   # false = always recompute (same as --force)
+  earlywarn_fingerprint: "ignore"  # "commit" | "version" | "ignore"

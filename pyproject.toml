@@ -1,0 +1,28 @@
+[project]
+name = "ews-ambitus"
+version = "0.1.0"
+description = "Early warning scores on prehospital and emergency-department cohorts: performance, trajectories and missing data"
+readme = "README.md"
+requires-python = ">=3.14"
+
+dependencies = [
+    "bokeh>=3.9.1",
+    "earlywarn>=0.4.0",
+    "imperfekt>=0.6.0",
+    "matplotlib>=3.10.9",
+    "numpy>=2.4.4",
+    "polars>=1.43.2",
+    "pygrinder>=0.7",
+    "pyyaml>=6.0.3",
+    "scipy>=1.17.1",
+]
+
+[tool.uv]
+package = false
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.3",
+    "pytest-mock>=3.15.1",
+    "scikit-learn>=1.8.0",
+]

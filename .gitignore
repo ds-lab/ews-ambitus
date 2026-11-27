@@ -1,0 +1,21 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.vscode/
+
+# Everything a run writes (cache, runs, comparisons) stays local; the results are in the
+# paper's supplementary material.
+/outputs/
+
+# The loaders for the source databases (NEMSIS, MC-MED, MIMIC-IV-ED) and everything ESO stay
+# private: they read internal storage. Only the parquet loader is published. 
+# Loaders will be made available upon reasonable request.
+ews_eval/data/nemsis/
+ews_eval/data/mc_med/
+ews_eval/data/mimic_iv_ed/
+ews_eval/data/eso/
+ews_eval/configs/*eso*
+ews_eval/configs/dev_configs/

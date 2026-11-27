@@ -1,0 +1,72 @@
+# Template for a dataset we do not know: point it at a parquet that meets the
+# contract in ews_eval/data/contract.py. See ews_eval/README.md.
+#
+#   uv run python -m ews_eval.stage_a_compute --yaml ews_eval/configs/example_parquet.yaml
+
+# 1. DATA-SOURCE
+dataset:
+  name: "parquet"
+  path: "/absolute/path/to/cohort.parquet"
+
+  # Optional: {contract_name: your_column}. Leave out what already has the right
+  # name. Renaming is all this does - codes, units and timestamp formats are yours
+  # to decode before writing the file.
+  columns:
+    patient_id: "MRN"
+    clock: "charttime"
+    sbp: "BP_SYS"
+    hr: "PULSE"
+    o2sat: "SPO2"
+    rr: "RESP"
+    temp: "TEMP_C"
+    avpu: "AVPU"
+    gcs: "GCS_TOTAL"
+
+  # Shaping - identical for every dataset, applied after the columns are named.
+  grid_interval_min: 1      # values inside a slot: mean (numeric), first (avpu)
+  minimum_timepoints: 5     # null = keep every patient
+  minimum_duration_min: 20  # null = no lower bound
+  maximum_duration_min:     # null = no upper bound. 120 fits a rescue mission,
+                            # not a ward stay of several days - leave it empty
+                            # unless your trajectories are short.
+
+  # The only tripwire for wrong units: values outside the bounds become null, and
+  # the loader reports how much of each vital that swallowed. Temperature in °F
+  # would show up here as "100.0% nulled".
+  outlier_limits:
+    heart_rate: [15, 300]
+    respiratory_rate: [2, 80]
+    systolic_bp: [10, 350]
+    oxygen_saturation: [10, 100]
+    temperature: [13, 45]       # °C
+    glucose: [20, 600]          # mg/dL
+    gcs: [3, 15]
+
+# 2. STAGE A: PIPELINE PARAMETER
+ews_models:
+  - "NEWS"
+
+masks:
+  - id: "full"      # only patients whose trajectory is complete
+    enabled: true
+  - id: "none"      # the cohort as it is
+    enabled: true
+  - id: "mcar_10"   # 10% of the values knocked out at random
+    enabled: true
+    type: "mcar"
+    rate: 0.10
+    seed: 42
+
+imputation_strategies: # options: ['forward', 'knn', 'linear', 'mean', 'mice']
+  - "none"
+  - "forward"
+
+gap_strategies:
+  - "none"
+  - "assume-normal"
+
+normalize: true
+
+cache:
+  enabled: true
+  earlywarn_fingerprint: "commit"
