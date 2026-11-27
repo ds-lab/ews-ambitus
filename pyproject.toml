@@ -3,6 +3,8 @@ name = "ews-ambitus"
 version = "0.1.0"
 description = "Early warning scores on prehospital and emergency-department cohorts: performance, trajectories and missing data"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.14"
 
 dependencies = [
